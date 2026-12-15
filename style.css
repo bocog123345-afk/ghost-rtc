@@ -312,8 +312,6 @@ h1 span { color: var(--text); }
 #membersList li::before { content: "● "; color: var(--green); font-size: 0.72em; }
 .members-note { margin-top: 22px; color: var(--muted); line-height: 1.8; font-size: 0.86rem; }
 
-@media (max-width: 760px) {
-  
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
   #rain { display: none; }
@@ -322,11 +320,6 @@ h1 span { color: var(--text); }
 .lang-toggle { display: inline-flex; border: 1px solid var(--border); margin-inline-start: 10px; }
 .lang-button { border: 0; background: transparent; color: var(--muted); padding: 4px 10px; font-size: 0.82rem; }
 .lang-button.active { background: var(--green); color: #000; font-weight: 800; }
-[dir="ltr"] .members-panel { }
-@media (max-width: 760px) {
-  [dir="ltr"] .members-panel { transform: translateX(110%); }
-  [dir="ltr"] .members-panel.open { transform: none; }
-}
 
 /* Hamburger menu: side panel hidden by default */
 .menu-button {
