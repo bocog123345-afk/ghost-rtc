@@ -25,6 +25,118 @@
   const leaveButton = $("leaveButton");
   const wipeButton = $("wipeButton");
 
+
+  const STRINGS = {
+    ar: {
+      title: "GHOST//ROOM — غرفة سرية",
+      tagline: "غرفة محادثة سرية، مباشرة بين المتصفحات.",
+      nameLabel: "> اسمك المستعار (اختياري)",
+      createRoom: "[ إنشاء غرفة سرية ]",
+      joinRoom: "[ دخول الغرفة ]",
+      creating: "[ جارٍ إنشاء القناة... ]",
+      connecting: "[ جارٍ الاتصال المشفر... ]",
+      retrying: "> لم ينجح الاتصال الأول، أعيد المحاولة عبر خادم وسيط...",
+      generatingKey: "> توليد مفتاح التشفير وفتح غرفة WebRTC...",
+      checkingKey: "> التحقق من مفتاح الغرفة والاتصال بصاحبها...",
+      inviteFound: "> تم العثور على دعوة مشفرة. اختر اسماً مستعاراً ثم ادخل.",
+      invalidInvite: "رابط الدعوة ناقص أو غير صحيح. اطلب الرابط كاملاً من صاحب الغرفة.",
+      securityNote: "<strong>تنبيه مهم:</strong> رابط الدعوة يحتوي مفتاح التشفير نفسه. أي شخص يملك الرابط يقدر يدخل ويقرأ، فأرسله بخصوصية ولا تنشره. الرسائل لا تُحفظ في قاعدة بيانات، لكن أي مشارك يقدر ينسخها أو يصوّر الشاشة.",
+      footer: "no accounts · no tracking · messages vanish when the room closes",
+      members: "الأعضاء",
+      wipe: "مسح فوري",
+      leave: "مغادرة",
+      closeRoom: "إغلاق الغرفة",
+      inviteLabel: "> رابط الدعوة السري:",
+      copyLink: "نسخ الرابط",
+      copied: "تم النسخ ✓",
+      share: "مشاركة",
+      shareText: "ادخل غرفتي السرية:",
+      send: "[ إرسال ]",
+      messagePlaceholder: "اكتب رسالتك المشفرة...",
+      membersNote: "صاحب الغرفة لازم يبقى داخل الصفحة. إذا أغلقها تنتهي الغرفة وتختفي الرسائل من الجميع.",
+      you: " (أنت)",
+      hostSuffix: " (صاحب الغرفة)",
+      roomReady: "الغرفة جاهزة ومشفرة. انسخ رابط الدعوة وأرسله بخصوصية لمن تريد دخوله.",
+      noHistory: "لا توجد رسائل محفوظة، ومن يدخل لاحقاً لن يرى ما كُتب قبله.",
+      waitingHost: "تم فتح اتصال WebRTC مباشر. بانتظار تأكيد صاحب الغرفة...",
+      welcome: "تم تأكيد الدخول. هذه المحادثة مشفرة من الطرف إلى الطرف ولا تُحفظ.",
+      joined: "انضم {name} إلى الغرفة.",
+      left: "غادر {name} الغرفة.",
+      typing: "> {name} يكتب...",
+      signalingLost: "انقطع اتصال الإشارة مؤقتاً، وجارٍ إعادة الاتصال...",
+      sendFailed: "تعذر إرسال الرسالة؛ الاتصال بصاحب الغرفة غير جاهز.",
+      wiped: "تم مسح الرسائل من شاشتك فقط.",
+      hostClosed: "أغلق صاحب الغرفة القناة، واختفت الرسائل من هذه الصفحة.",
+      roomEnded: "انتهت الغرفة أو غادر صاحبها، واختفت الرسائل من هذه الصفحة.",
+      youClosed: "أغلقت الغرفة، واختفت الرسائل من هذه الصفحة.",
+      youLeft: "غادرت الغرفة، واختفت الرسائل من هذه الصفحة.",
+      confirmClose: "إغلاق الغرفة سينهي المحادثة عند الجميع. متأكد؟",
+      errPeerUnavailable: "الغرفة غير موجودة أو صاحبها أغلق الصفحة. اطلب رابطاً جديداً.",
+      errNetwork: "تعذر الاتصال بخادم الإشارة. تحقق من الإنترنت وحاول مرة ثانية.",
+      errBrowser: "متصفحك لا يدعم WebRTC. جرّب متصفحاً حديثاً.",
+      errIdTaken: "حدث تعارض نادر في معرف الغرفة. حاول إنشاء غرفة جديدة.",
+      errGeneric: "تعذر فتح القناة السرية. حاول مرة ثانية.",
+      errHostTimeout: "لم يرد صاحب الغرفة. تأكد أنه ما زال داخل الصفحة ثم حاول ثانية."
+    },
+    en: {
+      title: "GHOST//ROOM — Secret Room",
+      tagline: "A secret chat room, directly between browsers.",
+      nameLabel: "> Your alias (optional)",
+      createRoom: "[ Create secret room ]",
+      joinRoom: "[ Join room ]",
+      creating: "[ Creating channel... ]",
+      connecting: "[ Connecting securely... ]",
+      retrying: "> First connection failed, retrying through a relay server...",
+      generatingKey: "> Generating encryption key and opening a WebRTC room...",
+      checkingKey: "> Verifying the room key and connecting to the host...",
+      inviteFound: "> Encrypted invite found. Pick an alias, then join.",
+      invalidInvite: "The invite link is incomplete or invalid. Ask the host for the full link.",
+      securityNote: "<strong>Important:</strong> The invite link contains the encryption key itself. Anyone with the link can join and read, so send it privately and never post it publicly. Messages are not stored in any database, but any participant can copy them or screenshot the screen.",
+      footer: "no accounts · no tracking · messages vanish when the room closes",
+      members: "Members",
+      wipe: "Wipe now",
+      leave: "Leave",
+      closeRoom: "Close room",
+      inviteLabel: "> Secret invite link:",
+      copyLink: "Copy link",
+      copied: "Copied ✓",
+      share: "Share",
+      shareText: "Join my secret room:",
+      send: "[ Send ]",
+      messagePlaceholder: "Type your encrypted message...",
+      membersNote: "The host must stay on this page. If they close it, the room ends and messages disappear for everyone.",
+      you: " (you)",
+      hostSuffix: " (host)",
+      roomReady: "Your encrypted room is ready. Copy the invite link and send it privately to whoever you want in.",
+      noHistory: "No messages are saved, and anyone who joins later will not see what was written before.",
+      waitingHost: "Direct WebRTC connection opened. Waiting for the host to confirm...",
+      welcome: "Entry confirmed. This chat is end-to-end encrypted and is not saved.",
+      joined: "{name} joined the room.",
+      left: "{name} left the room.",
+      typing: "> {name} is typing...",
+      signalingLost: "Signaling connection dropped briefly, reconnecting...",
+      sendFailed: "Message could not be sent; the connection to the host is not ready.",
+      wiped: "Messages were wiped from your screen only.",
+      hostClosed: "The host closed the channel, and the messages disappeared from this page.",
+      roomEnded: "The room ended or the host left, and the messages disappeared from this page.",
+      youClosed: "You closed the room, and the messages disappeared from this page.",
+      youLeft: "You left the room, and the messages disappeared from this page.",
+      confirmClose: "Closing the room will end the chat for everyone. Are you sure?",
+      errPeerUnavailable: "The room does not exist or the host closed the page. Ask for a new link.",
+      errNetwork: "Could not reach the signaling server. Check your connection and try again.",
+      errBrowser: "Your browser does not support WebRTC. Try a modern browser.",
+      errIdTaken: "A rare room ID conflict happened. Try creating a new room.",
+      errGeneric: "Could not open the secret channel. Try again.",
+      errHostTimeout: "The host did not respond. Make sure they are still on the page, then try again."
+    }
+  };
+  let lang = "ar";
+  function t(key, vars = {}) {
+    let text = (STRINGS[lang] && STRINGS[lang][key]) || STRINGS.ar[key] || key;
+    Object.entries(vars).forEach(([name, value]) => { text = text.replaceAll(`{${name}}`, value); });
+    return text;
+  }
+
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
   const inviteParams = new URLSearchParams(window.location.hash.slice(1));
@@ -203,7 +315,7 @@
       .sort((a, b) => a[1].localeCompare(b[1], "ar"))
       .forEach(([peerId, name]) => {
         const item = document.createElement("li");
-        const suffix = peerId === myId ? " (أنت)" : peerId === roomId ? " (صاحب الغرفة)" : "";
+        const suffix = peerId === myId ? t("you") : peerId === roomId ? t("hostSuffix") : "";
         item.textContent = `${name}${suffix}`;
         membersList.appendChild(item);
       });
@@ -255,7 +367,7 @@
     chat.classList.add("hidden");
     landing.classList.remove("hidden");
     inviteBar.classList.add("hidden");
-    primaryButtonText.textContent = validInvite && role === "guest" ? "[ دخول الغرفة ]" : "[ إنشاء غرفة سرية ]";
+    primaryButtonText.textContent = validInvite && role === "guest" ? t("joinRoom") : t("createRoom");
     setBusy(false);
     setLandingStatus(message, isError);
     role = null;
@@ -264,17 +376,51 @@
 
   function peerErrorMessage(error) {
     const type = error?.type || "";
-    if (type === "peer-unavailable") return "الغرفة غير موجودة أو صاحبها أغلق الصفحة. اطلب رابطاً جديداً.";
+    if (type === "peer-unavailable") return t("errPeerUnavailable");
     if (type === "network" || type === "server-error" || type === "socket-error" || type === "socket-closed") {
-      return "تعذر الاتصال بخادم الإشارة. تحقق من الإنترنت وحاول مرة ثانية.";
+      return t("errNetwork");
     }
-    if (type === "browser-incompatible") return "متصفحك لا يدعم WebRTC. جرّب متصفحاً حديثاً.";
-    if (type === "unavailable-id") return "حدث تعارض نادر في معرف الغرفة. حاول إنشاء غرفة جديدة.";
-    return "تعذر فتح القناة السرية. حاول مرة ثانية.";
+    if (type === "browser-incompatible") return t("errBrowser");
+    if (type === "unavailable-id") return t("errIdTaken");
+    return t("errGeneric");
   }
 
-  function makePeer(id) {
-    return new Peer(id || undefined, { debug: 0 });
+  async function iceServers() {
+    const servers = [
+      { urls: "stun:stun.l.google.com:19302" },
+      { urls: "stun:stun.cloudflare.com:3478" },
+      {
+        urls: ["turn:eu-0.turn.peerjs.com:3478", "turn:us-0.turn.peerjs.com:3478"],
+        username: "peerjs",
+        credential: "peerjsp"
+      }
+    ];
+    try {
+      // Open Relay Project static-auth TURN (public shared secret, documented
+      // by the provider for embedding). Relays only encrypted traffic and
+      // runs on 443/TCP so restrictive networks let it through.
+      const username = String(Math.floor(Date.now() / 1000) + 6 * 3600);
+      const key = await crypto.subtle.importKey(
+        "raw", encoder.encode("openrelayprojectsecret"),
+        { name: "HMAC", hash: "SHA-1" }, false, ["sign"]
+      );
+      const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(username));
+      const credential = btoa(String.fromCharCode(...new Uint8Array(signature)));
+      servers.push(
+        { urls: "turn:staticauth.openrelay.metered.ca:80", username, credential },
+        { urls: "turn:staticauth.openrelay.metered.ca:443", username, credential },
+        { urls: "turn:staticauth.openrelay.metered.ca:443?transport=tcp", username, credential },
+        { urls: "turns:staticauth.openrelay.metered.ca:443?transport=tcp", username, credential }
+      );
+    } catch { /* STUN + PeerJS TURN still available */ }
+    return servers;
+  }
+
+  async function makePeer(id) {
+    return new Peer(id || undefined, {
+      debug: 0,
+      config: { iceServers: await iceServers(), iceCandidatePoolSize: 4 }
+    });
   }
 
   function waitForPeerOpen(instance, timeoutMs = 15000) {
@@ -297,14 +443,14 @@
     intentionalLeave = false;
     myName = cleanName(nameInput.value);
     roomId = `ghost-${randomHex(16)}`;
-    setBusy(true, "[ جارٍ إنشاء القناة... ]");
-    setLandingStatus("> توليد مفتاح AES-256 وفتح غرفة WebRTC...");
+    setBusy(true, t("creating"));
+    setLandingStatus(t("generatingKey"));
 
     try {
       const generated = await createRoomKey();
       roomKey = generated.key;
       inviteUrl = `${window.location.origin}${window.location.pathname}#r=${roomId}&k=${generated.encoded}`;
-      peer = makePeer(roomId);
+      peer = await makePeer(roomId);
       attachPeerEvents();
       myId = await waitForPeerOpen(peer);
       members.clear();
@@ -312,20 +458,20 @@
       inviteInput.value = inviteUrl;
       inviteBar.classList.remove("hidden");
       shareButton.classList.toggle("hidden", !navigator.share);
-      leaveButton.textContent = "إغلاق الغرفة";
+      leaveButton.textContent = t("closeRoom");
       showChat();
-      appendSystem("الغرفة جاهزة ومشفرة. انسخ رابط الدعوة وأرسله بخصوصية لمن تريد دخوله.");
-      appendSystem("لا توجد رسائل محفوظة، ومن يدخل لاحقاً لن يرى ما كُتب قبله.");
+      appendSystem(t("roomReady"));
+      appendSystem(t("noHistory"));
     } catch (error) {
       resetToLanding(peerErrorMessage(error), true);
     } finally {
-      if (!chat.classList.contains("hidden")) setBusy(false, "[ إنشاء غرفة سرية ]");
+      if (!chat.classList.contains("hidden")) setBusy(false, t("createRoom"));
     }
   }
 
   async function joinRoom() {
     if (!validInvite) {
-      setLandingStatus("رابط الدعوة ناقص أو غير صحيح. اطلب الرابط كاملاً من صاحب الغرفة.", true);
+      setLandingStatus(t("invalidInvite"), true);
       return;
     }
 
@@ -335,51 +481,69 @@
     welcomed = false;
     myName = cleanName(nameInput.value);
     roomId = invitedRoomId;
-    setBusy(true, "[ جارٍ الاتصال المشفر... ]");
-    setLandingStatus("> التحقق من مفتاح الغرفة والاتصال بصاحبها...");
+    setBusy(true, t("connecting"));
+    setLandingStatus(t("checkingKey"));
 
     try {
       roomKey = await importRoomKey(invitedKey);
-      peer = makePeer();
+      peer = await makePeer();
       attachPeerEvents();
       myId = await waitForPeerOpen(peer);
       members.clear();
       members.set(myId, myName);
 
-      const connection = peer.connect(roomId, {
-        reliable: true,
-        serialization: "json"
-      });
-      hostConnection = connection;
-      attachGuestConnection(connection);
+      const tryConnect = async () => {
+        const connection = peer.connect(roomId, {
+          reliable: true,
+          serialization: "json"
+        });
+        hostConnection = connection;
+        attachGuestConnection(connection);
+        await new Promise((resolve, reject) => {
+          const timer = window.setTimeout(() => reject(new Error("room-timeout")), 35000);
+          connection.once("open", () => {
+            window.clearTimeout(timer);
+            resolve();
+          });
+          connection.once("error", (error) => {
+            window.clearTimeout(timer);
+            reject(error);
+          });
+          peer.once("error", (error) => {
+            window.clearTimeout(timer);
+            reject(error);
+          });
+        });
+        return connection;
+      };
 
-      await new Promise((resolve, reject) => {
-        const timer = window.setTimeout(() => reject(new Error("room-timeout")), 20000);
-        connection.once("open", () => {
-          window.clearTimeout(timer);
-          resolve();
-        });
-        connection.once("error", (error) => {
-          window.clearTimeout(timer);
-          reject(error);
-        });
-        peer.once("error", (error) => {
-          window.clearTimeout(timer);
-          reject(error);
-        });
-      });
+      let connection;
+      try {
+        connection = await tryConnect();
+      } catch (firstError) {
+        if (firstError?.type === "peer-unavailable") throw firstError;
+        setLandingStatus(t("retrying"));
+        try { hostConnection?.close(); } catch { /* already closed */ }
+        try { peer?.destroy(); } catch { /* already destroyed */ }
+        peer = await makePeer();
+        attachPeerEvents();
+        myId = await waitForPeerOpen(peer);
+        members.clear();
+        members.set(myId, myName);
+        connection = await tryConnect();
+      }
 
       await sendEncrypted(connection, { kind: "hello", name: myName });
-      leaveButton.textContent = "مغادرة";
+      leaveButton.textContent = t("leave");
       showChat();
-      appendSystem("تم فتح اتصال WebRTC مباشر. بانتظار تأكيد صاحب الغرفة...");
+      appendSystem(t("waitingHost"));
     } catch (error) {
       const message = error?.message === "room-timeout"
-        ? "لم يرد صاحب الغرفة. تأكد أنه ما زال داخل الصفحة ثم حاول ثانية."
+        ? t("errHostTimeout")
         : peerErrorMessage(error);
       resetToLanding(message, true);
     } finally {
-      if (!chat.classList.contains("hidden")) setBusy(false, "[ دخول الغرفة ]");
+      if (!chat.classList.contains("hidden")) setBusy(false, t("joinRoom"));
     }
   }
 
@@ -395,7 +559,7 @@
     peer.on("disconnected", () => {
       if (!ended && peer && !peer.destroyed) {
         statusDot.classList.add("offline");
-        if (!chat.classList.contains("hidden")) appendSystem("انقطع اتصال الإشارة مؤقتاً، وجارٍ إعادة الاتصال...");
+        if (!chat.classList.contains("hidden")) appendSystem(t("signalingLost"));
         window.setTimeout(() => {
           try { peer?.reconnect(); } catch { /* peer may have ended */ }
         }, 1200);
@@ -445,11 +609,11 @@
             kind: "welcome",
             members: memberList()
           });
-          appendSystem(`انضم ${entry.name} إلى الغرفة.`);
+          appendSystem(t("joined", { name: entry.name }));
           await broadcast({
             kind: "presence",
             members: memberList(),
-            notice: `انضم ${entry.name} إلى الغرفة.`
+            noticeKind: "joined", noticeName: entry.name
           }, connection.peer);
           return;
         }
@@ -498,17 +662,17 @@
 
     const handleClose = async () => {
       const existing = connections.get(connection.peer);
-      if (!existing) return;
+      if (!existing || existing.conn !== connection) return;
       connections.delete(connection.peer);
       clearTyping(connection.peer);
       if (existing.ready && !ended) {
         members.delete(connection.peer);
         renderMembers();
-        appendSystem(`غادر ${existing.name} الغرفة.`);
+        appendSystem(t("left", { name: existing.name }));
         await broadcast({
           kind: "presence",
           members: memberList(),
-          notice: `غادر ${existing.name} الغرفة.`
+          noticeKind: "left", noticeName: existing.name
         });
       }
     };
@@ -532,13 +696,13 @@
         if (value.kind === "welcome") {
           welcomed = true;
           setMembers(value.members);
-          appendSystem("تم تأكيد الدخول. هذه المحادثة مشفرة من الطرف إلى الطرف ولا تُحفظ.");
+          appendSystem(t("welcome"));
           return;
         }
 
         if (value.kind === "presence") {
           setMembers(value.members);
-          if (value.notice) appendSystem(String(value.notice).slice(0, 160));
+          if (value.noticeKind) appendSystem(t(value.noticeKind, { name: cleanName(value.noticeName) }));
           return;
         }
 
@@ -562,14 +726,14 @@
         }
 
         if (value.kind === "destroy") {
-          resetToLanding("أغلق صاحب الغرفة القناة، واختفت الرسائل من هذه الصفحة.");
+          resetToLanding(t("hostClosed"));
         }
       });
     });
 
     connection.on("close", () => {
       if (!intentionalLeave && !ended && role === "guest") {
-        resetToLanding("انتهت الغرفة أو غادر صاحبها، واختفت الرسائل من هذه الصفحة.");
+        resetToLanding(t("roomEnded"));
       }
     });
   }
@@ -578,7 +742,7 @@
     if (!peerId) return;
     window.clearTimeout(typingTimers.get(peerId));
     typingTimers.set(peerId, window.setTimeout(() => clearTyping(peerId), 2600));
-    typingLine.textContent = `> ${name} يكتب...`;
+    typingLine.textContent = t("typing", { name });
     typingLine.dataset.peerId = peerId;
   }
 
@@ -614,7 +778,7 @@
 
     appendLine({ name: myName, text: cleanText, timestamp: Date.now(), own: true });
     const sent = await sendEncrypted(hostConnection, { kind: "chat", id, text: cleanText });
-    if (!sent) appendSystem("تعذر إرسال الرسالة؛ الاتصال بصاحب الغرفة غير جاهز.");
+    if (!sent) appendSystem(t("sendFailed"));
   }
 
   primaryButton.addEventListener("click", () => {
@@ -660,13 +824,13 @@
   copyButton.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(inviteUrl);
-      copyButton.textContent = "تم النسخ ✓";
+      copyButton.textContent = t("copied");
     } catch {
       inviteInput.select();
       document.execCommand("copy");
-      copyButton.textContent = "تم النسخ ✓";
+      copyButton.textContent = t("copied");
     }
-    window.setTimeout(() => { copyButton.textContent = "نسخ الرابط"; }, 1800);
+    window.setTimeout(() => { copyButton.textContent = t("copyLink"); }, 1800);
   });
 
   shareButton.addEventListener("click", async () => {
@@ -674,7 +838,7 @@
     try {
       await navigator.share({
         title: "GHOST//ROOM",
-        text: "ادخل غرفتي السرية:",
+        text: t("shareText"),
         url: inviteUrl
       });
     } catch { /* user cancelled */ }
@@ -688,19 +852,19 @@
   wipeButton.addEventListener("click", () => {
     messagesEl.replaceChildren();
     typingLine.textContent = "";
-    appendSystem("تم مسح الرسائل من شاشتك فقط.");
+    appendSystem(t("wiped"));
   });
 
   leaveButton.addEventListener("click", async () => {
     if (role === "host") {
       const guestCount = [...connections.values()].filter((entry) => entry.ready).length;
-      if (guestCount && !window.confirm("إغلاق الغرفة سينهي المحادثة عند الجميع. متأكد؟")) return;
+      if (guestCount && !window.confirm(t("confirmClose"))) return;
       await broadcast({ kind: "destroy" });
-      window.setTimeout(() => resetToLanding("أغلقت الغرفة، واختفت الرسائل من هذه الصفحة."), 250);
+      window.setTimeout(() => resetToLanding(t("youClosed")), 250);
       return;
     }
     await sendEncrypted(hostConnection, { kind: "bye" });
-    resetToLanding("غادرت الغرفة، واختفت الرسائل من هذه الصفحة.");
+    resetToLanding(t("youLeft"));
   });
 
   window.addEventListener("beforeunload", (event) => {
@@ -711,14 +875,44 @@
   });
 
   if (hasInvite) {
-    primaryButtonText.textContent = "[ دخول الغرفة ]";
+    primaryButtonText.textContent = t("joinRoom");
     if (validInvite) {
-      setLandingStatus("> تم العثور على دعوة مشفرة. اختر اسماً مستعاراً ثم ادخل.");
+      setLandingStatus(t("inviteFound"));
     } else {
       primaryButton.disabled = true;
-      setLandingStatus("رابط الدعوة ناقص أو غير صحيح. اطلب الرابط كاملاً من صاحب الغرفة.", true);
+      setLandingStatus(t("invalidInvite"), true);
     }
   }
+
+
+  function applyLanguage(nextLang) {
+    lang = nextLang === "en" ? "en" : "ar";
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    document.title = t("title");
+    $("tagline").textContent = t("tagline");
+    $("nameLabel").textContent = t("nameLabel");
+    $("securityNote").innerHTML = t("securityNote");
+    $("footerLine").textContent = t("footer");
+    $("inviteLabel").textContent = t("inviteLabel");
+    $("membersNote").textContent = t("membersNote");
+    membersButton.firstChild.textContent = `${t("members")} `;
+    wipeButton.textContent = t("wipe");
+    leaveButton.textContent = role === "host" ? t("closeRoom") : t("leave");
+    copyButton.textContent = t("copyLink");
+    shareButton.textContent = t("share");
+    sendButton.textContent = t("send");
+    messageInput.placeholder = t("messagePlaceholder");
+    $("langAr").classList.toggle("active", lang === "ar");
+    $("langEn").classList.toggle("active", lang === "en");
+    if (!primaryButton.disabled) {
+      primaryButtonText.textContent = hasInvite ? t("joinRoom") : t("createRoom");
+    }
+    renderMembers();
+  }
+  $("langAr").addEventListener("click", () => applyLanguage("ar"));
+  $("langEn").addEventListener("click", () => applyLanguage("en"));
+  applyLanguage("ar");
 
   // Subtle terminal rain. It carries no data and stops for reduced-motion users.
   const canvas = $("rain");
