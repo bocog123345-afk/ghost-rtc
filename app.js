@@ -40,7 +40,7 @@
       checkingKey: "> التحقق من مفتاح الغرفة والاتصال بصاحبها...",
       inviteFound: "> تم العثور على دعوة مشفرة. اختر اسماً مستعاراً ثم ادخل.",
       invalidInvite: "رابط الدعوة ناقص أو غير صحيح. اطلب الرابط كاملاً من صاحب الغرفة.",
-      securityNote: "<strong>تنبيه مهم:</strong> رابط الدعوة يحتوي مفتاح التشفير نفسه. أي شخص يملك الرابط يقدر يدخل ويقرأ، فأرسله بخصوصية ولا تنشره. الرسائل لا تُحفظ في قاعدة بيانات، لكن أي مشارك يقدر ينسخها أو يصوّر الشاشة.",
+      securityNote: "<strong>تنبيه مهم:</strong> رابط الدعوة يحتوي مفتاح التشفير نفسه. أي شخص يملك الرابط يقدر يدخل ويقرأ، فأرسله بخصوصية ولا تنشره. الرسائل لا تُحفظ في قاعدة بيانات، لكن أي مشارك يقدر ينسخها أو يصوّر الشاشة. وإذا فشل الاتصال المباشر تمر الرسائل المشفرة عبر وسيط عام لا يقدر يقرأها.",
       footer: "no accounts · no tracking · messages vanish when the room closes",
       members: "الأعضاء",
       wipe: "مسح فوري",
@@ -76,7 +76,8 @@
       errBrowser: "متصفحك لا يدعم WebRTC. جرّب متصفحاً حديثاً.",
       errIdTaken: "حدث تعارض نادر في معرف الغرفة. حاول إنشاء غرفة جديدة.",
       errGeneric: "تعذر فتح القناة السرية. حاول مرة ثانية.",
-      errHostTimeout: "لم يرد صاحب الغرفة. تأكد أنه ما زال داخل الصفحة ثم حاول ثانية."
+      errHostTimeout: "لم يرد صاحب الغرفة. تأكد أنه ما زال داخل الصفحة ثم حاول ثانية.",
+      relayUnavailable: "تعذر فتح المسار الاحتياطي، لكن الدخول المباشر ما زال متاحاً."
     },
     en: {
       title: "GHOST//ROOM — Secret Room",
@@ -91,7 +92,7 @@
       checkingKey: "> Verifying the room key and connecting to the host...",
       inviteFound: "> Encrypted invite found. Pick an alias, then join.",
       invalidInvite: "The invite link is incomplete or invalid. Ask the host for the full link.",
-      securityNote: "<strong>Important:</strong> The invite link contains the encryption key itself. Anyone with the link can join and read, so send it privately and never post it publicly. Messages are not stored in any database, but any participant can copy them or screenshot the screen.",
+      securityNote: "<strong>Important:</strong> The invite link contains the encryption key itself. Anyone with the link can join and read, so send it privately and never post it publicly. Messages are not stored in any database, but any participant can copy them or screenshot the screen. If a direct connection fails, encrypted messages pass through a public relay that cannot read them.",
       footer: "no accounts · no tracking · messages vanish when the room closes",
       members: "Members",
       wipe: "Wipe now",
@@ -127,7 +128,8 @@
       errBrowser: "Your browser does not support WebRTC. Try a modern browser.",
       errIdTaken: "A rare room ID conflict happened. Try creating a new room.",
       errGeneric: "Could not open the secret channel. Try again.",
-      errHostTimeout: "The host did not respond. Make sure they are still on the page, then try again."
+      errHostTimeout: "The host did not respond. Make sure they are still on the page, then try again.",
+      relayUnavailable: "The fallback path could not open, but direct joining is still available."
     }
   };
   let lang = "ar";
@@ -157,6 +159,8 @@
   let intentionalLeave = false;
   let ended = false;
   let lastTypingSentAt = 0;
+  let relayClients = [];
+  let relayBase = "";
 
   const connections = new Map(); // host: peerId -> { conn, name, ready, chain, stamps }
   const members = new Map(); // peerId -> name
@@ -352,6 +356,8 @@
     try { hostConnection?.close(); } catch { /* already closed */ }
     connections.forEach(({ conn }) => { try { conn.close(); } catch { /* already closed */ } });
     try { peer?.destroy(); } catch { /* already destroyed */ }
+    relayClients.forEach((client) => { try { client.close(); } catch { /* already closed */ } });
+    relayClients = [];
 
     peer = null;
     hostConnection = null;
@@ -383,6 +389,266 @@
     if (type === "browser-incompatible") return t("errBrowser");
     if (type === "unavailable-id") return t("errIdTaken");
     return t("errGeneric");
+  }
+
+  // --- Encrypted relay fallback (MQTT over WSS) ---
+  // Used only when a direct WebRTC connection cannot be established (strict
+  // NAT/firewall). Payloads are the same AES-256-GCM envelopes; the broker
+  // sees ciphertext and connection metadata only, never message text.
+  const RELAY_BROKERS = [
+    "wss://broker.emqx.io:8084/mqtt",
+    "wss://broker.hivemq.com:8884/mqtt",
+    "wss://test.mosquitto.org:8081/mqtt"
+  ];
+
+  function mqttString(value) {
+    const bytes = encoder.encode(value);
+    return [Math.floor(bytes.length / 256), bytes.length % 256, ...bytes];
+  }
+  function mqttRemainingLength(length) {
+    const out = [];
+    do {
+      let byte = length % 128;
+      length = Math.floor(length / 128);
+      if (length > 0) byte |= 0x80;
+      out.push(byte);
+    } while (length > 0);
+    return out;
+  }
+  function mqttPacket(header, body) {
+    return new Uint8Array([header, ...mqttRemainingLength(body.length), ...body]);
+  }
+
+  class MqttClient {
+    constructor(url, clientId, willTopic, willPayload) {
+      this.url = url;
+      this.clientId = clientId;
+      this.willTopic = willTopic;
+      this.willPayload = willPayload;
+      this.topics = new Set();
+      this.onMessage = null;
+      this.connected = false;
+      this.intentionalClose = false;
+      this.buffer = new Uint8Array(0);
+      this.packetId = 1;
+      this.pingTimer = null;
+    }
+    connect() {
+      return new Promise((resolve, reject) => {
+        let settled = false;
+        const timer = window.setTimeout(() => {
+          if (!settled) { settled = true; try { this.ws?.close(); } catch {} reject(new Error("relay-timeout")); }
+        }, 9000);
+        try {
+          this.ws = new WebSocket(this.url, "mqtt");
+        } catch (error) {
+          window.clearTimeout(timer);
+          reject(error);
+          return;
+        }
+        this.ws.binaryType = "arraybuffer";
+        this.ws.onopen = () => {
+          const flags = 0x02 | (this.willTopic ? 0x04 : 0);
+          const body = [
+            ...mqttString("MQTT"), 4, flags, 0, 30,
+            ...mqttString(this.clientId)
+          ];
+          if (this.willTopic) body.push(...mqttString(this.willTopic), ...mqttString(this.willPayload));
+          this.ws.send(mqttPacket(0x10, body));
+        };
+        this.ws.onmessage = (event) => {
+          const chunk = new Uint8Array(event.data);
+          const merged = new Uint8Array(this.buffer.length + chunk.length);
+          merged.set(this.buffer); merged.set(chunk, this.buffer.length);
+          this.buffer = merged;
+          this.drainPackets((type) => {
+            if (type === 2 && !settled) {
+              settled = true;
+              window.clearTimeout(timer);
+              this.connected = true;
+              this.everConnected = true;
+              this.topics.forEach((topic) => this.sendSubscribe(topic));
+              window.clearInterval(this.pingTimer);
+              this.pingTimer = window.setInterval(() => {
+                if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(new Uint8Array([0xc0, 0x00]));
+              }, 25000);
+              resolve();
+            }
+          });
+        };
+        this.ws.onerror = () => {
+          if (!settled) { settled = true; window.clearTimeout(timer); reject(new Error("relay-error")); }
+        };
+        this.ws.onclose = () => {
+          this.connected = false;
+          window.clearInterval(this.pingTimer);
+          if (!settled) { settled = true; window.clearTimeout(timer); reject(new Error("relay-closed")); return; }
+          if (!this.intentionalClose && !ended && this.everConnected) {
+            window.setTimeout(() => { this.connect().catch(() => {}); }, 2500);
+          }
+        };
+      });
+    }
+    drainPackets(onPacketType) {
+      for (;;) {
+        if (this.buffer.length < 2) return;
+        let multiplier = 1, remaining = 0, index = 1, digit;
+        do {
+          if (index >= this.buffer.length) return;
+          digit = this.buffer[index++];
+          remaining += (digit & 0x7f) * multiplier;
+          multiplier *= 128;
+        } while (digit & 0x80);
+        if (this.buffer.length < index + remaining) return;
+        const header = this.buffer[0];
+        const body = this.buffer.slice(index, index + remaining);
+        this.buffer = this.buffer.slice(index + remaining);
+        const type = header >> 4;
+        if (type === 3) {
+          const topicLength = body[0] * 256 + body[1];
+          const topic = decoder.decode(body.slice(2, 2 + topicLength));
+          let offset = 2 + topicLength;
+          if ((header & 0x06) !== 0) offset += 2;
+          const payload = decoder.decode(body.slice(offset));
+          this.onMessage?.(topic, payload);
+        }
+        onPacketType?.(type);
+      }
+    }
+    sendSubscribe(topic) {
+      const id = this.packetId++;
+      const body = [Math.floor(id / 256), id % 256, ...mqttString(topic), 0];
+      this.ws.send(mqttPacket(0x82, body));
+    }
+    subscribe(topic) {
+      this.topics.add(topic);
+      if (this.connected) this.sendSubscribe(topic);
+    }
+    publish(topic, payload) {
+      if (this.ws?.readyState !== WebSocket.OPEN) return false;
+      this.ws.send(mqttPacket(0x30, [...mqttString(topic), ...encoder.encode(payload)]));
+      return true;
+    }
+    close() {
+      this.intentionalClose = true;
+      window.clearInterval(this.pingTimer);
+      try {
+        if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(new Uint8Array([0xe0, 0x00]));
+        this.ws?.close();
+      } catch { /* already closed */ }
+    }
+  }
+
+  class RelayConnection {
+    constructor(peerId, sendFn) {
+      this.peer = peerId;
+      this.open = true;
+      this.handlers = {};
+      this.sendFn = sendFn;
+    }
+    on(event, fn) { (this.handlers[event] ||= []).push(fn); return this; }
+    once(event, fn) {
+      const wrap = (...args) => { this.off(event, wrap); fn(...args); };
+      return this.on(event, wrap);
+    }
+    off(event, fn) { this.handlers[event] = (this.handlers[event] || []).filter((f) => f !== fn); }
+    emit(event, ...args) { (this.handlers[event] || []).slice().forEach((fn) => fn(...args)); }
+    send(data) { return this.sendFn(data); }
+    close() {
+      if (!this.open) return;
+      this.open = false;
+      this.emit("close");
+    }
+  }
+
+  async function relayTopicBase() {
+    const digest = await crypto.subtle.digest("SHA-256", encoder.encode(roomId));
+    const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+    return `ghostrtc/${hex.slice(0, 40)}`;
+  }
+
+  async function connectRelay(willTopic, willPayload) {
+    let lastError = null;
+    for (const url of RELAY_BROKERS) {
+      const client = new MqttClient(url, `ghost-${randomHex(8)}`, willTopic, willPayload);
+      try {
+        await client.connect();
+        relayClients.push(client);
+        return client;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError || new Error("relay-unavailable");
+  }
+
+  async function startHostRelay() {
+    relayBase = await relayTopicBase();
+    const results = await Promise.allSettled(RELAY_BROKERS.map(async (url) => {
+      const client = new MqttClient(url, `ghost-${randomHex(8)}`,
+        `${relayBase}/host-bye`, JSON.stringify({ from: roomId }));
+      await client.connect();
+      relayClients.push(client);
+      return client;
+    }));
+    const clients = results.filter((r) => r.status === "fulfilled").map((r) => r.value);
+    if (!clients.length) throw new Error("relay-unavailable");
+    clients.forEach((client) => {
+    client.onMessage = (topic, payload) => {
+      if (topic !== `${relayBase}/to-host`) return;
+      let message;
+      try { message = JSON.parse(payload); } catch { return; }
+      const from = String(message.from || "");
+      if (!/^guest-[a-f0-9]{16}$/.test(from)) return;
+      if (message.will) {
+        connections.get(from)?.conn.close();
+        return;
+      }
+      let entry = connections.get(from);
+      if (!entry) {
+        const connection = new RelayConnection(from, (env) =>
+          client.publish(`${relayBase}/to-guest/${from}`, JSON.stringify({ from: roomId, env })));
+        attachHostConnection(connection);
+        entry = connections.get(from);
+      }
+      entry.conn.emit("data", message.env);
+    };
+    client.subscribe(`${relayBase}/to-host`);
+    });
+  }
+
+  async function joinViaRelay() {
+    relayBase = await relayTopicBase();
+    myId = `guest-${randomHex(8)}`;
+    members.clear();
+    members.set(myId, myName);
+    const client = await connectRelay(
+      `${relayBase}/to-host`,
+      JSON.stringify({ from: myId, will: true })
+    );
+    const connection = new RelayConnection(roomId, (env) =>
+      client.publish(`${relayBase}/to-host`, JSON.stringify({ from: myId, env })));
+    hostConnection = connection;
+    attachGuestConnection(connection);
+    client.onMessage = (topic, payload) => {
+      if (topic === `${relayBase}/host-bye`) {
+        if (!intentionalLeave && !ended) resetToLanding(t("roomEnded"));
+        return;
+      }
+      if (topic !== `${relayBase}/to-guest/${myId}`) return;
+      let message;
+      try { message = JSON.parse(payload); } catch { return; }
+      connection.emit("data", message.env);
+    };
+    client.subscribe(`${relayBase}/to-guest/${myId}`);
+    client.subscribe(`${relayBase}/host-bye`);
+    await sendEncrypted(connection, { kind: "hello", name: myName });
+    const deadline = Date.now() + 15000;
+    while (!welcomed && Date.now() < deadline) {
+      await new Promise((resolve) => window.setTimeout(resolve, 200));
+    }
+    if (!welcomed) throw new Error("room-timeout");
+    return connection;
   }
 
   async function iceServers() {
@@ -462,6 +728,7 @@
       showChat();
       appendSystem(t("roomReady"));
       appendSystem(t("noHistory"));
+      startHostRelay().catch(() => appendSystem(t("relayUnavailable")));
     } catch (error) {
       resetToLanding(peerErrorMessage(error), true);
     } finally {
@@ -500,7 +767,7 @@
         hostConnection = connection;
         attachGuestConnection(connection);
         await new Promise((resolve, reject) => {
-          const timer = window.setTimeout(() => reject(new Error("room-timeout")), 35000);
+          const timer = window.setTimeout(() => reject(new Error("room-timeout")), 12000);
           connection.once("open", () => {
             window.clearTimeout(timer);
             resolve();
@@ -520,20 +787,14 @@
       let connection;
       try {
         connection = await tryConnect();
+        await sendEncrypted(connection, { kind: "hello", name: myName });
       } catch (firstError) {
-        if (firstError?.type === "peer-unavailable") throw firstError;
         setLandingStatus(t("retrying"));
         try { hostConnection?.close(); } catch { /* already closed */ }
         try { peer?.destroy(); } catch { /* already destroyed */ }
-        peer = await makePeer();
-        attachPeerEvents();
-        myId = await waitForPeerOpen(peer);
-        members.clear();
-        members.set(myId, myName);
-        connection = await tryConnect();
+        peer = null;
+        connection = await joinViaRelay();
       }
-
-      await sendEncrypted(connection, { kind: "hello", name: myName });
       leaveButton.textContent = t("leave");
       showChat();
       appendSystem(t("waitingHost"));
