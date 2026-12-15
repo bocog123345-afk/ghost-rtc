@@ -54,18 +54,34 @@
           <span id="statusDot" class="status-dot"></span>
           <strong>GHOST//ROOM</strong>
         </div>
-        <div class="header-actions">
-          <button id="membersButton" class="ghost-button" type="button" aria-expanded="false">الأعضاء <span id="memberCount">1</span></button>
-          <button id="wipeButton" class="ghost-button danger" type="button">مسح فوري</button>
-          <button id="leaveButton" class="ghost-button danger" type="button">مغادرة</button>
-        </div>
+        <button id="menuButton" class="menu-button" type="button" aria-label="القائمة" aria-expanded="false" aria-controls="menuPanel">
+          <span></span><span></span><span></span>
+        </button>
       </header>
 
-      <div id="inviteBar" class="invite-bar hidden">
-        <span class="invite-label" id="inviteLabel">&gt; رابط الدعوة السري:</span>
-        <input id="inviteInput" type="text" readonly dir="ltr" aria-label="رابط دعوة الغرفة">
-        <button id="copyButton" class="small-button" type="button">نسخ الرابط</button>
-        <button id="shareButton" class="small-button hidden" type="button">مشاركة</button>
+      <div id="menuPanel" class="menu-panel hidden" aria-label="قائمة الغرفة">
+        <div class="menu-head">
+          <strong id="menuTitle">القائمة</strong>
+          <button id="menuClose" class="menu-close" type="button" aria-label="إخفاء القائمة">×</button>
+        </div>
+
+        <section class="menu-members" aria-label="أعضاء الغرفة">
+          <h2 dir="ltr">// ONLINE (<span id="memberCount">1</span>)</h2>
+          <ul id="membersList"></ul>
+          <div class="members-note" id="membersNote">
+            صاحب الغرفة لازم يبقى داخل الصفحة. إذا أغلقها تنتهي الغرفة وتختفي الرسائل من الجميع.
+          </div>
+        </section>
+
+        <div id="inviteBar" class="invite-bar hidden">
+          <span class="invite-label" id="inviteLabel">&gt; رابط الدعوة السري:</span>
+          <input id="inviteInput" type="text" readonly dir="ltr" aria-label="رابط دعوة الغرفة">
+          <button id="copyButton" class="small-button" type="button">نسخ الرابط</button>
+          <button id="shareButton" class="small-button hidden" type="button">مشاركة</button>
+        </div>
+
+        <button id="wipeButton" class="ghost-button danger menu-action" type="button">مسح فوري</button>
+        <button id="leaveButton" class="ghost-button danger menu-action" type="button">مغادرة</button>
       </div>
 
       <div class="chat-layout">
@@ -78,14 +94,6 @@
             <button id="sendButton" type="submit">[ إرسال ]</button>
           </form>
         </div>
-
-        <aside id="membersPanel" class="members-panel" aria-label="أعضاء الغرفة">
-          <h2 dir="ltr">// ONLINE</h2>
-          <ul id="membersList"></ul>
-          <div class="members-note" id="membersNote">
-            صاحب الغرفة لازم يبقى داخل الصفحة. إذا أغلقها تنتهي الغرفة وتختفي الرسائل من الجميع.
-          </div>
-        </aside>
       </div>
     </section>
   </main>
