@@ -17,8 +17,9 @@
   const copyButton = $("copyButton");
   const shareButton = $("shareButton");
   const memberCount = $("memberCount");
-  const membersButton = $("membersButton");
-  const membersPanel = $("membersPanel");
+  const menuButton = $("menuButton");
+  const menuPanel = $("menuPanel");
+  const menuClose = $("menuClose");
   const membersList = $("membersList");
   const typingLine = $("typingLine");
   const statusDot = $("statusDot");
@@ -43,6 +44,8 @@
       securityNote: "<strong>تنبيه مهم:</strong> رابط الدعوة يحتوي مفتاح التشفير نفسه. أي شخص يملك الرابط يقدر يدخل ويقرأ، فأرسله بخصوصية ولا تنشره. الرسائل لا تُحفظ في قاعدة بيانات، لكن أي مشارك يقدر ينسخها أو يصوّر الشاشة. وإذا فشل الاتصال المباشر تمر الرسائل المشفرة عبر وسيط عام لا يقدر يقرأها، وقد يحتفظ بالنص المشفر مؤقتاً.",
       footer: "no accounts · no tracking · messages vanish when the room closes",
       members: "الأعضاء",
+      menu: "القائمة",
+      hideMenu: "إخفاء القائمة",
       wipe: "مسح فوري",
       leave: "مغادرة",
       closeRoom: "إغلاق الغرفة",
@@ -95,6 +98,8 @@
       securityNote: "<strong>Important:</strong> The invite link contains the encryption key itself. Anyone with the link can join and read, so send it privately and never post it publicly. Messages are not stored in any database, but any participant can copy them or screenshot the screen. If a direct connection fails, encrypted messages pass through a public relay that cannot read them and may cache the ciphertext briefly.",
       footer: "no accounts · no tracking · messages vanish when the room closes",
       members: "Members",
+      menu: "Menu",
+      hideMenu: "Hide menu",
       wipe: "Wipe now",
       leave: "Leave",
       closeRoom: "Close room",
@@ -382,6 +387,8 @@
     chat.classList.add("hidden");
     landing.classList.remove("hidden");
     inviteBar.classList.add("hidden");
+    menuPanel.classList.add("hidden");
+    menuButton.setAttribute("aria-expanded", "false");
     primaryButtonText.textContent = validInvite && role === "guest" ? t("joinRoom") : t("createRoom");
     setBusy(false);
     setLandingStatus(message, isError);
@@ -1344,12 +1351,25 @@
     } catch { /* user cancelled */ }
   });
 
-  membersButton.addEventListener("click", () => {
-    const open = membersPanel.classList.toggle("open");
-    membersButton.setAttribute("aria-expanded", String(open));
+  function setMenuOpen(open) {
+    menuPanel.classList.toggle("hidden", !open);
+    menuButton.setAttribute("aria-expanded", String(open));
+  }
+  menuButton.addEventListener("click", (event) => {
+    event.stopPropagation();
+    setMenuOpen(menuPanel.classList.contains("hidden"));
+  });
+  menuClose.addEventListener("click", () => setMenuOpen(false));
+  menuPanel.addEventListener("click", (event) => event.stopPropagation());
+  document.addEventListener("click", () => {
+    if (!menuPanel.classList.contains("hidden")) setMenuOpen(false);
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") setMenuOpen(false);
   });
 
   wipeButton.addEventListener("click", () => {
+    setMenuOpen(false);
     messagesEl.replaceChildren();
     typingLine.textContent = "";
     appendSystem(t("wiped"));
@@ -1396,7 +1416,9 @@
     $("footerLine").textContent = t("footer");
     $("inviteLabel").textContent = t("inviteLabel");
     $("membersNote").textContent = t("membersNote");
-    membersButton.firstChild.textContent = `${t("members")} `;
+    $("menuTitle").textContent = t("menu");
+    menuButton.setAttribute("aria-label", t("menu"));
+    menuClose.setAttribute("aria-label", t("hideMenu"));
     wipeButton.textContent = t("wipe");
     leaveButton.textContent = role === "host" ? t("closeRoom") : t("leave");
     copyButton.textContent = t("copyLink");
