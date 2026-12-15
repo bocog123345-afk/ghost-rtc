@@ -358,6 +358,9 @@
     try { peer?.destroy(); } catch { /* already destroyed */ }
     relayClients.forEach((client) => { try { client.close(); } catch { /* already closed */ } });
     relayClients = [];
+    try { nostrPool?.close(NOSTR_RELAYS); } catch { /* already closed */ }
+    nostrPool = null;
+    nostrKey = null;
 
     peer = null;
     hostConnection = null;
@@ -658,6 +661,104 @@
     return connection;
   }
 
+
+  // --- Nostr relay fallback (ephemeral events, kind 21000) ---
+  // Second fallback if MQTT brokers are unreachable. Events carry only the
+  // same AES-256-GCM envelopes; relays cannot read message text and
+  // ephemeral events are not stored by relays.
+  const NOSTR_RELAYS = [
+    "wss://relay.damus.io",
+    "wss://nos.lol",
+    "wss://relay.primal.net",
+    "wss://offchain.pub"
+  ];
+  let nostrPool = null;
+  let nostrKey = null;
+  const seenNostrEvents = new Set();
+
+  function nostrPublish(tag, payload) {
+    if (!nostrPool || !nostrKey) return;
+    try {
+      const event = window.NostrTools.finalizeEvent({
+        kind: 21000,
+        created_at: Math.floor(Date.now() / 1000),
+        tags: [["t", tag]],
+        content: JSON.stringify(payload)
+      }, nostrKey);
+      seenNostrEvents.add(event.id);
+      nostrPool.publish(NOSTR_RELAYS, event);
+    } catch { /* relay unavailable */ }
+  }
+
+  function nostrSubscribe(tag, handler) {
+    const sub = nostrPool.subscribeMany(NOSTR_RELAYS, [{
+      kinds: [21000],
+      "#t": [tag],
+      since: Math.floor(Date.now() / 1000) - 120
+    }], {
+      onevent(event) {
+        if (seenNostrEvents.has(event.id)) return;
+        seenNostrEvents.add(event.id);
+        if (seenNostrEvents.size > 2000) seenNostrEvents.clear();
+        let message;
+        try { message = JSON.parse(event.content); } catch { return; }
+        handler(message);
+      }
+    });
+    return sub;
+  }
+
+  async function startHostNostr() {
+    if (!window.NostrTools) throw new Error("nostr-unavailable");
+    if (!relayBase) relayBase = await relayTopicBase();
+    nostrKey = window.NostrTools.generateSecretKey();
+    nostrPool = new window.NostrTools.SimplePool();
+    const tag = `${relayBase.replace("/", "-")}-host`;
+    nostrSubscribe(tag, (message) => {
+      const from = String(message.from || "");
+      if (!/^guest-[a-f0-9]{16}$/.test(from)) return;
+      let entry = connections.get(from);
+      if (!entry) {
+        const guestTag = `${relayBase.replace("/", "-")}-g-${from}`;
+        const connection = new RelayConnection(from, (env) =>
+          nostrPublish(guestTag, { from: roomId, env }));
+        attachHostConnection(connection);
+        entry = connections.get(from);
+      }
+      entry.conn.emit("data", message.env);
+    });
+  }
+
+  async function joinViaNostr() {
+    if (!window.NostrTools) throw new Error("nostr-unavailable");
+    relayBase = await relayTopicBase();
+    myId = `guest-${randomHex(8)}`;
+    members.clear();
+    members.set(myId, myName);
+    nostrKey = window.NostrTools.generateSecretKey();
+    nostrPool = new window.NostrTools.SimplePool();
+    const base = relayBase.replace("/", "-");
+    const connection = new RelayConnection(roomId, (env) =>
+      nostrPublish(`${base}-host`, { from: myId, env }));
+    hostConnection = connection;
+    attachGuestConnection(connection);
+    nostrSubscribe(`${base}-g-${myId}`, (message) => {
+      connection.emit("data", message.env);
+    });
+    // Give subscriptions a moment to reach relays before the hello.
+    await new Promise((resolve) => window.setTimeout(resolve, 1500));
+    await sendEncrypted(connection, { kind: "hello", name: myName });
+    const deadline = Date.now() + 20000;
+    while (!welcomed && Date.now() < deadline) {
+      await new Promise((resolve) => window.setTimeout(resolve, 250));
+      if (!welcomed && Date.now() % 4000 < 300) {
+        await sendEncrypted(connection, { kind: "hello", name: myName }).catch(() => {});
+      }
+    }
+    if (!welcomed) throw new Error("room-timeout");
+    return connection;
+  }
+
   async function iceServers() {
     const servers = [
       { urls: "stun:stun.l.google.com:19302" },
@@ -735,7 +836,9 @@
       showChat();
       appendSystem(t("roomReady"));
       appendSystem(t("noHistory"));
-      startHostRelay().catch(() => appendSystem(t("relayUnavailable")));
+      Promise.allSettled([startHostRelay(), startHostNostr()]).then((results) => {
+        if (results.every((r) => r.status === "rejected")) appendSystem(t("relayUnavailable"));
+      });
     } catch (error) {
       resetToLanding(peerErrorMessage(error), true);
     } finally {
@@ -800,7 +903,12 @@
         try { hostConnection?.close(); } catch { /* already closed */ }
         try { peer?.destroy(); } catch { /* already destroyed */ }
         peer = null;
-        connection = await joinViaRelay();
+        try {
+          connection = await joinViaRelay();
+        } catch {
+          setLandingStatus(t("retrying"));
+          connection = await joinViaNostr();
+        }
       }
       leaveButton.textContent = t("leave");
       showChat();
