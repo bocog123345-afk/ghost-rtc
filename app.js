@@ -159,6 +159,8 @@
   let intentionalLeave = false;
   let ended = false;
   let lastTypingSentAt = 0;
+  let heartbeatTimer = null;
+  let lastHostSeenAt = 0;
   let relayClients = [];
   let relayBase = "";
 
@@ -363,6 +365,8 @@
     nostrKey = null;
     ntfySources.forEach((source) => { try { source.close(); } catch { /* already closed */ } });
     ntfySources.length = 0;
+    window.clearInterval(heartbeatTimer);
+    heartbeatTimer = null;
 
     peer = null;
     hostConnection = null;
@@ -919,6 +923,7 @@
       showChat();
       appendSystem(t("roomReady"));
       appendSystem(t("noHistory"));
+      startHostHeartbeat();
       Promise.allSettled([startHostRelay(), startHostNostr(), startHostNtfy()]).then((results) => {
         if (results.every((r) => r.status === "rejected")) appendSystem(t("relayUnavailable"));
       });
@@ -999,6 +1004,7 @@
       }
       leaveButton.textContent = t("leave");
       showChat();
+      startGuestHeartbeat();
       appendSystem(t("waitingHost"));
     } catch (error) {
       const message = error?.message === "room-timeout"
@@ -1008,6 +1014,32 @@
     } finally {
       if (!chat.classList.contains("hidden")) setBusy(false, t("joinRoom"));
     }
+  }
+
+  function startHostHeartbeat() {
+    window.clearInterval(heartbeatTimer);
+    heartbeatTimer = window.setInterval(() => {
+      if (ended || role !== "host") return;
+      broadcast({ kind: "heartbeat" }).catch(() => {});
+      const now = Date.now();
+      connections.forEach((entry) => {
+        if (entry.conn instanceof RelayConnection && now - entry.lastSeen > 65000) {
+          entry.conn.close();
+        }
+      });
+    }, 20000);
+  }
+
+  function startGuestHeartbeat() {
+    window.clearInterval(heartbeatTimer);
+    lastHostSeenAt = Date.now();
+    heartbeatTimer = window.setInterval(() => {
+      if (ended || role !== "guest" || !hostConnection) return;
+      sendEncrypted(hostConnection, { kind: "ping" }).catch(() => {});
+      if (welcomed && Date.now() - lastHostSeenAt > 75000) {
+        resetToLanding(t("roomEnded"));
+      }
+    }, 20000);
   }
 
   function attachPeerEvents() {
@@ -1049,12 +1081,14 @@
       conn: connection,
       name: "",
       ready: false,
+      lastSeen: Date.now(),
       chain: Promise.resolve(),
       stamps: []
     };
     connections.set(connection.peer, entry);
 
     connection.on("data", (envelope) => {
+      entry.lastSeen = Date.now();
       queueConnectionData(entry, async () => {
         let value;
         try {
@@ -1062,6 +1096,7 @@
         } catch {
           return; // Wrong key or malformed packet: reveal nothing.
         }
+        if (value.kind === "ping") return;
 
         if (value.kind === "hello" && !entry.ready) {
           entry.name = cleanName(value.name);
@@ -1148,6 +1183,7 @@
     const entry = { chain: Promise.resolve() };
 
     connection.on("data", (envelope) => {
+      lastHostSeenAt = Date.now();
       queueConnectionData(entry, async () => {
         let value;
         try {
@@ -1155,6 +1191,7 @@
         } catch {
           return;
         }
+        if (value.kind === "heartbeat") return;
 
         if (value.kind === "welcome") {
           welcomed = true;
