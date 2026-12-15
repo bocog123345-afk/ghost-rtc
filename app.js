@@ -691,11 +691,11 @@
   }
 
   function nostrSubscribe(tag, handler) {
-    const sub = nostrPool.subscribeMany(NOSTR_RELAYS, [{
+    const sub = nostrPool.subscribeMany(NOSTR_RELAYS, {
       kinds: [21000],
       "#t": [tag],
       since: Math.floor(Date.now() / 1000) - 120
-    }], {
+    }, {
       onevent(event) {
         if (seenNostrEvents.has(event.id)) return;
         seenNostrEvents.add(event.id);
