@@ -22,22 +22,15 @@
         <div class="window-bar" dir="ltr">
           <span class="dot"></span><span class="dot"></span><span class="dot"></span>
           <span class="window-title">ghost@secure:~</span>
-          <span class="window-status">ENCRYPTED</span>
+          <span class="window-status" id="windowStatus">ENCRYPTED</span>
+          <span class="lang-toggle" role="group" aria-label="Language / اللغة"><button id="langAr" type="button" class="lang-button active">عربي</button><button id="langEn" type="button" class="lang-button">EN</button></span>
         </div>
 
         <div class="landing-body">
-          <p class="boot-line" dir="ltr">&gt; initializing secure channel...</p>
           <h1 id="title" dir="ltr">GHOST<span>//</span>ROOM</h1>
-          <p class="tagline">غرفة محادثة سرية، مباشرة بين المتصفحات.</p>
+          <p class="tagline" id="tagline">غرفة محادثة سرية، مباشرة بين المتصفحات.</p>
 
-          <ul class="specs" dir="ltr" aria-label="مواصفات الأمان">
-            <li><span>protocol</span><strong>WebRTC P2P</strong></li>
-            <li><span>cipher</span><strong>AES-256-GCM</strong></li>
-            <li><span>database</span><strong>NONE</strong></li>
-            <li><span>history</span><strong>NEVER SAVED</strong></li>
-          </ul>
-
-          <label class="field-label" for="nameInput">&gt; اسمك المستعار <span>(اختياري)</span></label>
+          <label class="field-label" id="nameLabel" for="nameInput">&gt; اسمك المستعار <span>(اختياري)</span></label>
           <input id="nameInput" class="name-input" type="text" maxlength="24" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="GHOST-0000">
 
           <button id="primaryButton" class="primary-button" type="button">
@@ -46,13 +39,13 @@
 
           <p id="landingStatus" class="landing-status" role="status" aria-live="polite"></p>
 
-          <div class="security-note">
+          <div class="security-note" id="securityNote">
             <strong>تنبيه مهم:</strong>
             رابط الدعوة يحتوي مفتاح التشفير نفسه. أي شخص يملك الرابط يقدر يدخل ويقرأ، فأرسله بخصوصية ولا تنشره. الرسائل لا تُحفظ في قاعدة بيانات، لكن أي مشارك يقدر ينسخها أو يصوّر الشاشة.
           </div>
         </div>
       </div>
-      <p class="footer-line" dir="ltr">no accounts · no tracking · messages vanish when the room closes</p>
+      <p class="footer-line" id="footerLine" dir="ltr">no accounts · no tracking · messages vanish when the room closes</p>
     </section>
 
     <section id="chat" class="chat hidden" aria-label="غرفة المحادثة السرية">
@@ -69,7 +62,7 @@
       </header>
 
       <div id="inviteBar" class="invite-bar hidden">
-        <span class="invite-label">&gt; رابط الدعوة السري:</span>
+        <span class="invite-label" id="inviteLabel">&gt; رابط الدعوة السري:</span>
         <input id="inviteInput" type="text" readonly dir="ltr" aria-label="رابط دعوة الغرفة">
         <button id="copyButton" class="small-button" type="button">نسخ الرابط</button>
         <button id="shareButton" class="small-button hidden" type="button">مشاركة</button>
@@ -89,7 +82,7 @@
         <aside id="membersPanel" class="members-panel" aria-label="أعضاء الغرفة">
           <h2 dir="ltr">// ONLINE</h2>
           <ul id="membersList"></ul>
-          <div class="members-note">
+          <div class="members-note" id="membersNote">
             صاحب الغرفة لازم يبقى داخل الصفحة. إذا أغلقها تنتهي الغرفة وتختفي الرسائل من الجميع.
           </div>
         </aside>
