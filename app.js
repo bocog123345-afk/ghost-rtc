@@ -396,9 +396,11 @@
   // NAT/firewall). Payloads are the same AES-256-GCM envelopes; the broker
   // sees ciphertext and connection metadata only, never message text.
   const RELAY_BROKERS = [
-    "wss://broker.emqx.io:8084/mqtt",
-    "wss://broker.hivemq.com:8884/mqtt",
-    "wss://test.mosquitto.org:8081/mqtt"
+    { url: "wss://mqtt.eclipseprojects.io:443/mqtt" },
+    { url: "wss://public.cloud.shiftr.io", username: "try", password: "try" },
+    { url: "wss://broker.emqx.io:8084/mqtt" },
+    { url: "wss://broker.hivemq.com:8884/mqtt" },
+    { url: "wss://test.mosquitto.org:8081/mqtt" }
   ];
 
   function mqttString(value) {
@@ -420,8 +422,10 @@
   }
 
   class MqttClient {
-    constructor(url, clientId, willTopic, willPayload) {
-      this.url = url;
+    constructor(broker, clientId, willTopic, willPayload) {
+      this.url = broker.url || broker;
+      this.username = broker.username || "";
+      this.password = broker.password || "";
       this.clientId = clientId;
       this.willTopic = willTopic;
       this.willPayload = willPayload;
@@ -448,12 +452,15 @@
         }
         this.ws.binaryType = "arraybuffer";
         this.ws.onopen = () => {
-          const flags = 0x02 | (this.willTopic ? 0x04 : 0);
+          const flags = 0x02 | (this.willTopic ? 0x04 : 0)
+            | (this.username ? 0x80 : 0) | (this.password ? 0x40 : 0);
           const body = [
             ...mqttString("MQTT"), 4, flags, 0, 30,
             ...mqttString(this.clientId)
           ];
           if (this.willTopic) body.push(...mqttString(this.willTopic), ...mqttString(this.willPayload));
+          if (this.username) body.push(...mqttString(this.username));
+          if (this.password) body.push(...mqttString(this.password));
           this.ws.send(mqttPacket(0x10, body));
         };
         this.ws.onmessage = (event) => {
@@ -569,8 +576,8 @@
 
   async function connectRelay(willTopic, willPayload) {
     let lastError = null;
-    for (const url of RELAY_BROKERS) {
-      const client = new MqttClient(url, `ghost-${randomHex(8)}`, willTopic, willPayload);
+    for (const broker of RELAY_BROKERS) {
+      const client = new MqttClient(broker, `ghost-${randomHex(8)}`, willTopic, willPayload);
       try {
         await client.connect();
         relayClients.push(client);
@@ -584,8 +591,8 @@
 
   async function startHostRelay() {
     relayBase = await relayTopicBase();
-    const results = await Promise.allSettled(RELAY_BROKERS.map(async (url) => {
-      const client = new MqttClient(url, `ghost-${randomHex(8)}`,
+    const results = await Promise.allSettled(RELAY_BROKERS.map(async (broker) => {
+      const client = new MqttClient(broker, `ghost-${randomHex(8)}`,
         `${relayBase}/host-bye`, JSON.stringify({ from: roomId }));
       await client.connect();
       relayClients.push(client);
