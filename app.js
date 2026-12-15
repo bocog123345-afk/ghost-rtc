@@ -445,7 +445,7 @@
         let settled = false;
         const timer = window.setTimeout(() => {
           if (!settled) { settled = true; try { this.ws?.close(); } catch {} reject(new Error("relay-timeout")); }
-        }, 9000);
+        }, 4000);
         try {
           this.ws = new WebSocket(this.url, "mqtt");
         } catch (error) {
