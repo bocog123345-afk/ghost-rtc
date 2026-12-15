@@ -40,7 +40,7 @@
       checkingKey: "> التحقق من مفتاح الغرفة والاتصال بصاحبها...",
       inviteFound: "> تم العثور على دعوة مشفرة. اختر اسماً مستعاراً ثم ادخل.",
       invalidInvite: "رابط الدعوة ناقص أو غير صحيح. اطلب الرابط كاملاً من صاحب الغرفة.",
-      securityNote: "<strong>تنبيه مهم:</strong> رابط الدعوة يحتوي مفتاح التشفير نفسه. أي شخص يملك الرابط يقدر يدخل ويقرأ، فأرسله بخصوصية ولا تنشره. الرسائل لا تُحفظ في قاعدة بيانات، لكن أي مشارك يقدر ينسخها أو يصوّر الشاشة. وإذا فشل الاتصال المباشر تمر الرسائل المشفرة عبر وسيط عام لا يقدر يقرأها.",
+      securityNote: "<strong>تنبيه مهم:</strong> رابط الدعوة يحتوي مفتاح التشفير نفسه. أي شخص يملك الرابط يقدر يدخل ويقرأ، فأرسله بخصوصية ولا تنشره. الرسائل لا تُحفظ في قاعدة بيانات، لكن أي مشارك يقدر ينسخها أو يصوّر الشاشة. وإذا فشل الاتصال المباشر تمر الرسائل المشفرة عبر وسيط عام لا يقدر يقرأها، وقد يحتفظ بالنص المشفر مؤقتاً.",
       footer: "no accounts · no tracking · messages vanish when the room closes",
       members: "الأعضاء",
       wipe: "مسح فوري",
@@ -92,7 +92,7 @@
       checkingKey: "> Verifying the room key and connecting to the host...",
       inviteFound: "> Encrypted invite found. Pick an alias, then join.",
       invalidInvite: "The invite link is incomplete or invalid. Ask the host for the full link.",
-      securityNote: "<strong>Important:</strong> The invite link contains the encryption key itself. Anyone with the link can join and read, so send it privately and never post it publicly. Messages are not stored in any database, but any participant can copy them or screenshot the screen. If a direct connection fails, encrypted messages pass through a public relay that cannot read them.",
+      securityNote: "<strong>Important:</strong> The invite link contains the encryption key itself. Anyone with the link can join and read, so send it privately and never post it publicly. Messages are not stored in any database, but any participant can copy them or screenshot the screen. If a direct connection fails, encrypted messages pass through a public relay that cannot read them and may cache the ciphertext briefly.",
       footer: "no accounts · no tracking · messages vanish when the room closes",
       members: "Members",
       wipe: "Wipe now",
@@ -361,6 +361,8 @@
     try { nostrPool?.close(NOSTR_RELAYS); } catch { /* already closed */ }
     nostrPool = null;
     nostrKey = null;
+    ntfySources.forEach((source) => { try { source.close(); } catch { /* already closed */ } });
+    ntfySources.length = 0;
 
     peer = null;
     hostConnection = null;
@@ -759,6 +761,87 @@
     return connection;
   }
 
+
+  // --- ntfy HTTPS relay fallback ---
+  // Plain HTTPS publish/subscribe, for networks that block WebSocket and
+  // WebRTC. Payloads are AES-256-GCM envelopes; the relay only ever sees
+  // ciphertext (which it may cache briefly) and connection metadata.
+  const NTFY_BASE = "https://ntfy.sh";
+  const ntfySources = [];
+  const seenNtfyIds = new Set();
+
+  function ntfyPublish(topic, payload) {
+    fetch(`${NTFY_BASE}/${topic}`, {
+      method: "POST",
+      body: JSON.stringify(payload)
+    }).catch(() => { /* relay unavailable */ });
+  }
+
+  function ntfySubscribe(topic, handler) {
+    const since = Math.floor(Date.now() / 1000) - 30;
+    const source = new EventSource(`${NTFY_BASE}/${topic}/sse?since=${since}`);
+    source.onmessage = (event) => {
+      let outer;
+      try { outer = JSON.parse(event.data); } catch { return; }
+      if (outer.event !== "message" || !outer.message) return;
+      if (outer.id) {
+        if (seenNtfyIds.has(outer.id)) return;
+        seenNtfyIds.add(outer.id);
+        if (seenNtfyIds.size > 2000) seenNtfyIds.clear();
+      }
+      let message;
+      try { message = JSON.parse(outer.message); } catch { return; }
+      handler(message);
+    };
+    ntfySources.push(source);
+    return source;
+  }
+
+  async function startHostNtfy() {
+    if (!relayBase) relayBase = await relayTopicBase();
+    const base = relayBase.replace("/", "-");
+    ntfySubscribe(`${base}-host`, (message) => {
+      const from = String(message.from || "");
+      if (!/^guest-[a-f0-9]{16}$/.test(from)) return;
+      let entry = connections.get(from);
+      if (!entry) {
+        const connection = new RelayConnection(from, (env) =>
+          ntfyPublish(`${base}-g-${from}`, { from: roomId, env }));
+        attachHostConnection(connection);
+        entry = connections.get(from);
+      }
+      entry.conn.emit("data", message.env);
+    });
+  }
+
+  async function joinViaNtfy() {
+    relayBase = await relayTopicBase();
+    myId = `guest-${randomHex(8)}`;
+    members.clear();
+    members.set(myId, myName);
+    const base = relayBase.replace("/", "-");
+    const connection = new RelayConnection(roomId, (env) =>
+      ntfyPublish(`${base}-host`, { from: myId, env }));
+    hostConnection = connection;
+    attachGuestConnection(connection);
+    ntfySubscribe(`${base}-g-${myId}`, (message) => {
+      connection.emit("data", message.env);
+    });
+    await new Promise((resolve) => window.setTimeout(resolve, 800));
+    await sendEncrypted(connection, { kind: "hello", name: myName });
+    const deadline = Date.now() + 15000;
+    let lastHello = Date.now();
+    while (!welcomed && Date.now() < deadline) {
+      await new Promise((resolve) => window.setTimeout(resolve, 250));
+      if (!welcomed && Date.now() - lastHello > 4000) {
+        lastHello = Date.now();
+        await sendEncrypted(connection, { kind: "hello", name: myName }).catch(() => {});
+      }
+    }
+    if (!welcomed) throw new Error("room-timeout");
+    return connection;
+  }
+
   async function iceServers() {
     const servers = [
       { urls: "stun:stun.l.google.com:19302" },
@@ -836,7 +919,7 @@
       showChat();
       appendSystem(t("roomReady"));
       appendSystem(t("noHistory"));
-      Promise.allSettled([startHostRelay(), startHostNostr()]).then((results) => {
+      Promise.allSettled([startHostRelay(), startHostNostr(), startHostNtfy()]).then((results) => {
         if (results.every((r) => r.status === "rejected")) appendSystem(t("relayUnavailable"));
       });
     } catch (error) {
@@ -904,10 +987,14 @@
         try { peer?.destroy(); } catch { /* already destroyed */ }
         peer = null;
         try {
-          connection = await joinViaRelay();
+          connection = await joinViaNtfy();
         } catch {
           setLandingStatus(t("retrying"));
-          connection = await joinViaNostr();
+          try {
+            connection = await joinViaRelay();
+          } catch {
+            connection = await joinViaNostr();
+          }
         }
       }
       leaveButton.textContent = t("leave");
